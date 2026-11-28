@@ -5,11 +5,12 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
   ActivityIndicator,
   TextInput,
   TouchableOpacity,
   Modal,
+  Animated,
 } from 'react-native';
 
 import { NavigationContainer } from '@react-navigation/native';
@@ -26,31 +27,57 @@ const Drawer = createDrawerNavigator();
 
 const API_URL = 'https://swapi.py4e.com/api/';
 
-// Swipeable component for each list item
-function SwipeableItem({ children, onSwipe }) {
+// Animated card component
+function AnimatedCard({ children, index, onSelect }) {
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
   const swipeRef = useRef(null);
 
-  function renderRightActions() {
-    return (
-      <View style={styles.swipeAction}>
-        <Text style={styles.swipeText}>View</Text>
-      </View>
-    );
-  }
+  useEffect(() => {
+    const animation = Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 600,
+        delay: Math.min(index * 100, 500),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 600,
+        delay: Math.min(index * 100, 500),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]);
+
+    animation.start();
+
+    return () => animation.stop();
+  }, [fadeAnim, slideAnim, index]);
 
   return (
-    <Swipeable
-      ref={swipeRef}
-      renderRightActions={renderRightActions}
-      rightThreshold={40}
-      overshootRight={false}
-      onSwipeableOpen={() => {
-        swipeRef.current?.close();
-        onSwipe();
+    <Animated.View
+      style={{
+        opacity: fadeAnim,
+        transform: [{ translateY: slideAnim }],
       }}
     >
-      {children}
-    </Swipeable>
+      <Swipeable
+        ref={swipeRef}
+        renderRightActions={() => (
+          <View style={styles.swipeAction}>
+            <Text style={styles.swipeText}>View</Text>
+          </View>
+        )}
+        onSwipeableOpen={(direction) => {
+          if (direction === 'right') {
+            swipeRef.current?.close();
+            onSelect();
+          }
+        }}
+      >
+        {children}
+      </Swipeable>
+    </Animated.View>
   );
 }
 
@@ -61,26 +88,23 @@ function Screen({ route }) {
 
   const [searchText, setSearchText] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
-  const [submittedText, setSubmittedText] = useState('');
   const [modalTitle, setModalTitle] = useState('');
+  const [modalText, setModalText] = useState('');
 
   const type = route.name;
 
-  // Display search text in the modal
   const handleSearch = () => {
     setModalTitle('Search Term');
-    setSubmittedText(`You entered: ${searchText}`);
+    setModalText('You entered: ' + searchText);
     setModalVisible(true);
   };
 
-  // Display selected item after swiping
-  const handleSwipe = (item) => {
+  const handleSelect = (item) => {
     setModalTitle('Selected Item');
-    setSubmittedText(item.title || item.name);
+    setModalText(item.name || item.title);
     setModalVisible(true);
   };
 
-  // Fetch Star Wars data
   useEffect(() => {
     let active = true;
 
@@ -125,10 +149,11 @@ function Screen({ route }) {
     };
   }, [type]);
 
-  // Display the details for each item
-  function renderItem(item) {
+  function renderItem({ item, index }) {
+    let content;
+
     if (type === 'Planets') {
-      return (
+      content = (
         <View style={styles.card}>
           <Text style={styles.title}>{item.name}</Text>
           <Text style={styles.info}>
@@ -142,10 +167,8 @@ function Screen({ route }) {
           </Text>
         </View>
       );
-    }
-
-    if (type === 'Films') {
-      return (
+    } else if (type === 'Films') {
+      content = (
         <View style={styles.card}>
           <Text style={styles.title}>{item.title}</Text>
           <Text style={styles.info}>
@@ -159,21 +182,30 @@ function Screen({ route }) {
           </Text>
         </View>
       );
+    } else {
+      content = (
+        <View style={styles.card}>
+          <Text style={styles.title}>{item.name}</Text>
+          <Text style={styles.info}>
+            Model: {item.model}
+          </Text>
+          <Text style={styles.info}>
+            Manufacturer: {item.manufacturer}
+          </Text>
+          <Text style={styles.info}>
+            Passengers: {item.passengers}
+          </Text>
+        </View>
+      );
     }
 
     return (
-      <View style={styles.card}>
-        <Text style={styles.title}>{item.name}</Text>
-        <Text style={styles.info}>
-          Model: {item.model}
-        </Text>
-        <Text style={styles.info}>
-          Manufacturer: {item.manufacturer}
-        </Text>
-        <Text style={styles.info}>
-          Passengers: {item.passengers}
-        </Text>
-      </View>
+      <AnimatedCard
+        index={index}
+        onSelect={() => handleSelect(item)}
+      >
+        {content}
+      </AnimatedCard>
     );
   }
 
@@ -181,7 +213,6 @@ function Screen({ route }) {
     <View style={styles.screen}>
       <Text style={styles.heading}>{type}</Text>
 
-      {/* Search input */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
@@ -203,11 +234,10 @@ function Screen({ route }) {
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.instructions}>
+      <Text style={styles.hint}>
         Swipe left on an item to view its name.
       </Text>
 
-      {/* Modal for search and swipe actions */}
       <Modal
         visible={modalVisible}
         transparent={true}
@@ -221,7 +251,7 @@ function Screen({ route }) {
             </Text>
 
             <Text style={styles.modalText}>
-              {submittedText}
+              {modalText}
             </Text>
 
             <TouchableOpacity
@@ -236,7 +266,6 @@ function Screen({ route }) {
         </View>
       </Modal>
 
-      {/* Scrollable Star Wars list */}
       {loading ? (
         <ActivityIndicator
           size="large"
@@ -245,33 +274,23 @@ function Screen({ route }) {
       ) : error ? (
         <Text style={styles.error}>{error}</Text>
       ) : (
-        <ScrollView
-          style={styles.scrollView}
+        <FlatList
+          data={items}
+          renderItem={renderItem}
+          keyExtractor={(item) => item.url}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={true}
-        >
-          {items.length === 0 ? (
+          ListEmptyComponent={
             <Text style={styles.info}>
               No results found.
             </Text>
-          ) : (
-            items.map((item) => (
-              <SwipeableItem
-                key={item.url}
-                onSwipe={() => handleSwipe(item)}
-              >
-                {renderItem(item)}
-              </SwipeableItem>
-            ))
-          )}
-        </ScrollView>
+          }
+        />
       )}
     </View>
   );
 }
 
-// Platform-specific navigation
 function AppNavigation() {
   if (Platform.OS === 'android') {
     return (
@@ -348,9 +367,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 15,
   },
-  scrollView: {
-    flex: 1,
-  },
   list: {
     paddingBottom: 20,
   },
@@ -401,7 +417,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 16,
   },
-  instructions: {
+  hint: {
     color: '#cccccc',
     fontSize: 13,
     textAlign: 'center',
