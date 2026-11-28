@@ -1,11 +1,11 @@
 import 'react-native-gesture-handler';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Platform,
   View,
   Text,
   StyleSheet,
-  FlatList,
+  ScrollView,
   ActivityIndicator,
   TextInput,
   TouchableOpacity,
@@ -15,7 +15,10 @@ import {
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator } from '@react-navigation/drawer';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import {
+  GestureHandlerRootView,
+  Swipeable,
+} from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator();
@@ -23,24 +26,61 @@ const Drawer = createDrawerNavigator();
 
 const API_URL = 'https://swapi.py4e.com/api/';
 
+// Swipeable component for each list item
+function SwipeableItem({ children, onSwipe }) {
+  const swipeRef = useRef(null);
+
+  function renderRightActions() {
+    return (
+      <View style={styles.swipeAction}>
+        <Text style={styles.swipeText}>View</Text>
+      </View>
+    );
+  }
+
+  return (
+    <Swipeable
+      ref={swipeRef}
+      renderRightActions={renderRightActions}
+      rightThreshold={40}
+      overshootRight={false}
+      onSwipeableOpen={() => {
+        swipeRef.current?.close();
+        onSwipe();
+      }}
+    >
+      {children}
+    </Swipeable>
+  );
+}
+
 function Screen({ route }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Search state
   const [searchText, setSearchText] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [submittedText, setSubmittedText] = useState('');
+  const [modalTitle, setModalTitle] = useState('');
 
   const type = route.name;
 
-  // Display search text in modal
+  // Display search text in the modal
   const handleSearch = () => {
-    setSubmittedText(searchText);
+    setModalTitle('Search Term');
+    setSubmittedText(`You entered: ${searchText}`);
     setModalVisible(true);
   };
 
+  // Display selected item after swiping
+  const handleSwipe = (item) => {
+    setModalTitle('Selected Item');
+    setSubmittedText(item.title || item.name);
+    setModalVisible(true);
+  };
+
+  // Fetch Star Wars data
   useEffect(() => {
     let active = true;
 
@@ -85,7 +125,8 @@ function Screen({ route }) {
     };
   }, [type]);
 
-  function renderItem({ item }) {
+  // Display the details for each item
+  function renderItem(item) {
     if (type === 'Planets') {
       return (
         <View style={styles.card}>
@@ -162,7 +203,11 @@ function Screen({ route }) {
         </TouchableOpacity>
       </View>
 
-      {/* Search modal */}
+      <Text style={styles.instructions}>
+        Swipe left on an item to view its name.
+      </Text>
+
+      {/* Modal for search and swipe actions */}
       <Modal
         visible={modalVisible}
         transparent={true}
@@ -172,11 +217,11 @@ function Screen({ route }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>
-              Search Term
+              {modalTitle}
             </Text>
 
             <Text style={styles.modalText}>
-              You entered: {submittedText}
+              {submittedText}
             </Text>
 
             <TouchableOpacity
@@ -191,7 +236,7 @@ function Screen({ route }) {
         </View>
       </Modal>
 
-      {/* Star Wars data */}
+      {/* Scrollable Star Wars list */}
       {loading ? (
         <ActivityIndicator
           size="large"
@@ -200,23 +245,33 @@ function Screen({ route }) {
       ) : error ? (
         <Text style={styles.error}>{error}</Text>
       ) : (
-        <FlatList
-          data={items}
-          renderItem={renderItem}
-          keyExtractor={(item) => item.url}
+        <ScrollView
+          style={styles.scrollView}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={
+          showsVerticalScrollIndicator={true}
+        >
+          {items.length === 0 ? (
             <Text style={styles.info}>
               No results found.
             </Text>
-          }
-        />
+          ) : (
+            items.map((item) => (
+              <SwipeableItem
+                key={item.url}
+                onSwipe={() => handleSwipe(item)}
+              >
+                {renderItem(item)}
+              </SwipeableItem>
+            ))
+          )}
+        </ScrollView>
       )}
     </View>
   );
 }
 
+// Platform-specific navigation
 function AppNavigation() {
   if (Platform.OS === 'android') {
     return (
@@ -242,8 +297,10 @@ function AppNavigation() {
       initialRouteName="Planets"
       screenOptions={{
         tabBarActiveTintColor: '#806000',
-        tabBarIcon: () => (
-          <Text style={{ fontSize: 20 }}>★</Text>
+        tabBarIcon: ({ color }) => (
+          <Text style={{ fontSize: 20, color }}>
+            ★
+          </Text>
         ),
       }}
     >
@@ -291,6 +348,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 15,
   },
+  scrollView: {
+    flex: 1,
+  },
   list: {
     paddingBottom: 20,
   },
@@ -316,8 +376,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 20,
   },
-
-  // Search styles
   searchContainer: {
     flexDirection: 'row',
     marginBottom: 15,
@@ -343,8 +401,25 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 16,
   },
-
-  // Modal styles
+  instructions: {
+    color: '#cccccc',
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  swipeAction: {
+    backgroundColor: '#ffe81f',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 90,
+    borderRadius: 10,
+    marginBottom: 12,
+  },
+  swipeText: {
+    color: '#000000',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.7)',
