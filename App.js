@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
+
 import {
   Platform,
   View,
@@ -10,16 +11,17 @@ import {
   TextInput,
   TouchableOpacity,
   Modal,
-  Animated,
+  Image,
 } from 'react-native';
 
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  useIsFocused,
+} from '@react-navigation/native';
+
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator } from '@react-navigation/drawer';
-import {
-  GestureHandlerRootView,
-  Swipeable,
-} from 'react-native-gesture-handler';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator();
@@ -27,57 +29,21 @@ const Drawer = createDrawerNavigator();
 
 const API_URL = 'https://swapi.py4e.com/api/';
 
-// Animated card component
-function AnimatedCard({ children, index, onSelect }) {
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(20)).current;
-  const swipeRef = useRef(null);
+// Image is mounted only when the screen is focused.
+function LazyImage() {
+  const isFocused = useIsFocused();
 
-  useEffect(() => {
-    const animation = Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 600,
-        delay: Math.min(index * 100, 500),
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 600,
-        delay: Math.min(index * 100, 500),
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    ]);
-
-    animation.start();
-
-    return () => animation.stop();
-  }, [fadeAnim, slideAnim, index]);
+  if (!isFocused) {
+    return null;
+  }
 
   return (
-    <Animated.View
-      style={{
-        opacity: fadeAnim,
-        transform: [{ translateY: slideAnim }],
-      }}
-    >
-      <Swipeable
-        ref={swipeRef}
-        renderRightActions={() => (
-          <View style={styles.swipeAction}>
-            <Text style={styles.swipeText}>View</Text>
-          </View>
-        )}
-        onSwipeableOpen={(direction) => {
-          if (direction === 'right') {
-            swipeRef.current?.close();
-            onSelect();
-          }
-        }}
-      >
-        {children}
-      </Swipeable>
-    </Animated.View>
+    <Image
+      source={require('./assets/star-wars.jpg')}
+      style={styles.headerImage}
+      resizeMode="cover"
+      accessibilityLabel="Star Wars"
+    />
   );
 }
 
@@ -88,20 +54,13 @@ function Screen({ route }) {
 
   const [searchText, setSearchText] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
-  const [modalTitle, setModalTitle] = useState('');
-  const [modalText, setModalText] = useState('');
+  const [submittedText, setSubmittedText] = useState('');
 
   const type = route.name;
 
+  // Display search text in modal.
   const handleSearch = () => {
-    setModalTitle('Search Term');
-    setModalText('You entered: ' + searchText);
-    setModalVisible(true);
-  };
-
-  const handleSelect = (item) => {
-    setModalTitle('Selected Item');
-    setModalText(item.name || item.title);
+    setSubmittedText(searchText);
     setModalVisible(true);
   };
 
@@ -149,70 +108,75 @@ function Screen({ route }) {
     };
   }, [type]);
 
-  function renderItem({ item, index }) {
-    let content;
-
+  function renderItem({ item }) {
     if (type === 'Planets') {
-      content = (
+      return (
         <View style={styles.card}>
           <Text style={styles.title}>{item.name}</Text>
+
           <Text style={styles.info}>
             Climate: {item.climate}
           </Text>
+
           <Text style={styles.info}>
             Terrain: {item.terrain}
           </Text>
+
           <Text style={styles.info}>
             Population: {item.population}
           </Text>
         </View>
       );
-    } else if (type === 'Films') {
-      content = (
+    }
+
+    if (type === 'Films') {
+      return (
         <View style={styles.card}>
           <Text style={styles.title}>{item.title}</Text>
+
           <Text style={styles.info}>
             Episode: {item.episode_id}
           </Text>
+
           <Text style={styles.info}>
             Director: {item.director}
           </Text>
+
           <Text style={styles.info}>
             Release Date: {item.release_date}
-          </Text>
-        </View>
-      );
-    } else {
-      content = (
-        <View style={styles.card}>
-          <Text style={styles.title}>{item.name}</Text>
-          <Text style={styles.info}>
-            Model: {item.model}
-          </Text>
-          <Text style={styles.info}>
-            Manufacturer: {item.manufacturer}
-          </Text>
-          <Text style={styles.info}>
-            Passengers: {item.passengers}
           </Text>
         </View>
       );
     }
 
     return (
-      <AnimatedCard
-        index={index}
-        onSelect={() => handleSelect(item)}
-      >
-        {content}
-      </AnimatedCard>
+      <View style={styles.card}>
+        <Text style={styles.title}>{item.name}</Text>
+
+        <Text style={styles.info}>
+          Model: {item.model}
+        </Text>
+
+        <Text style={styles.info}>
+          Manufacturer: {item.manufacturer}
+        </Text>
+
+        <Text style={styles.info}>
+          Passengers: {item.passengers}
+        </Text>
+      </View>
     );
   }
 
   return (
     <View style={styles.screen}>
+
+      {/* Lazy-loaded Star Wars header image */}
+      <LazyImage />
+
       <Text style={styles.heading}>{type}</Text>
 
+      {/* Search input */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
@@ -234,10 +198,7 @@ function Screen({ route }) {
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.hint}>
-        Swipe left on an item to view its name.
-      </Text>
-
+      {/* Search modal */}
       <Modal
         visible={modalVisible}
         transparent={true}
@@ -247,11 +208,11 @@ function Screen({ route }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>
-              {modalTitle}
+              Search Term
             </Text>
 
             <Text style={styles.modalText}>
-              {modalText}
+              You entered: {submittedText}
             </Text>
 
             <TouchableOpacity
@@ -266,10 +227,12 @@ function Screen({ route }) {
         </View>
       </Modal>
 
+      {/* Display API results */}
       {loading ? (
         <ActivityIndicator
           size="large"
-          color="#ffe81f"
+          color="#FFE81F"
+          style={styles.loader}
         />
       ) : error ? (
         <Text style={styles.error}>{error}</Text>
@@ -277,74 +240,64 @@ function Screen({ route }) {
         <FlatList
           data={items}
           renderItem={renderItem}
-          keyExtractor={(item) => item.url}
-          contentContainerStyle={styles.list}
-          keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={
-            <Text style={styles.info}>
-              No results found.
-            </Text>
+          keyExtractor={(item, index) =>
+            item.url || index.toString()
           }
+          contentContainerStyle={styles.list}
         />
       )}
     </View>
   );
 }
 
-function AppNavigation() {
-  if (Platform.OS === 'android') {
-    return (
-      <Drawer.Navigator initialRouteName="Planets">
-        <Drawer.Screen
-          name="Planets"
-          component={Screen}
-        />
-        <Drawer.Screen
-          name="Films"
-          component={Screen}
-        />
-        <Drawer.Screen
-          name="Spaceships"
-          component={Screen}
-        />
-      </Drawer.Navigator>
-    );
-  }
-
+// Bottom tab navigation.
+function TabNavigation() {
   return (
     <Tab.Navigator
-      initialRouteName="Planets"
       screenOptions={{
-        tabBarActiveTintColor: '#806000',
+        lazy: true,
+        tabBarActiveTintColor: '#B59D00',
+        tabBarInactiveTintColor: '#777777',
         tabBarIcon: ({ color }) => (
-          <Text style={{ fontSize: 20, color }}>
+          <Text style={{ color, fontSize: 20 }}>
             ★
           </Text>
         ),
       }}
     >
-      <Tab.Screen
-        name="Planets"
-        component={Screen}
-      />
-      <Tab.Screen
-        name="Films"
-        component={Screen}
-      />
-      <Tab.Screen
-        name="Spaceships"
-        component={Screen}
-      />
+      <Tab.Screen name="Planets" component={Screen} />
+      <Tab.Screen name="Films" component={Screen} />
+      <Tab.Screen name="Spaceships" component={Screen} />
     </Tab.Navigator>
+  );
+}
+
+// Drawer navigation.
+function DrawerNavigation() {
+  return (
+    <Drawer.Navigator
+      screenOptions={{
+        lazy: true,
+        drawerActiveTintColor: '#B59D00',
+      }}
+    >
+      <Drawer.Screen name="Planets" component={Screen} />
+      <Drawer.Screen name="Films" component={Screen} />
+      <Drawer.Screen name="Spaceships" component={Screen} />
+    </Drawer.Navigator>
   );
 }
 
 export default function App() {
   return (
-    <GestureHandlerRootView style={styles.container}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <NavigationContainer>
-          <AppNavigation />
+          {Platform.OS === 'android' ? (
+            <DrawerNavigation />
+          ) : (
+            <TabNavigation />
+          )}
         </NavigationContainer>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -352,124 +305,123 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
   screen: {
     flex: 1,
-    backgroundColor: '#101820',
-    padding: 15,
+    backgroundColor: '#101827',
+    padding: 10,
   },
-  heading: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#ffe81f',
-    textAlign: 'center',
-    marginBottom: 15,
-  },
-  list: {
-    paddingBottom: 20,
-  },
-  card: {
-    backgroundColor: '#202b36',
-    padding: 16,
-    borderRadius: 10,
+
+  headerImage: {
+    width: '100%',
+    height: 150,
+    borderRadius: 8,
     marginBottom: 12,
   },
-  title: {
-    fontSize: 20,
+
+  heading: {
+    fontSize: 24,
     fontWeight: 'bold',
-    color: '#ffe81f',
-    marginBottom: 8,
-  },
-  info: {
-    fontSize: 15,
-    color: '#ffffff',
-    marginBottom: 4,
-  },
-  error: {
-    color: '#ff7777',
+    color: '#FFE81F',
     textAlign: 'center',
-    marginTop: 20,
+    marginBottom: 10,
   },
+
+  card: {
+    backgroundColor: '#304A63',
+    padding: 15,
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+
+  title: {
+    color: '#FFE81F',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 5,
+  },
+
+  info: {
+    color: '#FFFFFF',
+    fontSize: 14,
+  },
+
   searchContainer: {
     flexDirection: 'row',
-    marginBottom: 15,
+    marginBottom: 12,
   },
+
   searchInput: {
     flex: 1,
-    backgroundColor: '#ffffff',
-    color: '#000000',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 6,
     padding: 10,
-    borderRadius: 8,
     marginRight: 8,
-    fontSize: 16,
+    color: '#000000',
   },
+
   searchButton: {
-    backgroundColor: '#ffe81f',
-    padding: 12,
-    borderRadius: 8,
+    backgroundColor: '#FFE81F',
+    paddingHorizontal: 15,
     justifyContent: 'center',
-    alignItems: 'center',
+    borderRadius: 6,
   },
+
   searchButtonText: {
     color: '#000000',
     fontWeight: 'bold',
-    fontSize: 16,
   },
-  hint: {
-    color: '#cccccc',
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  swipeAction: {
-    backgroundColor: '#ffe81f',
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 90,
-    borderRadius: 10,
-    marginBottom: 12,
-  },
-  swipeText: {
-    color: '#000000',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
+
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center',
     alignItems: 'center',
   },
+
   modalContent: {
-    backgroundColor: '#202b36',
-    padding: 25,
-    borderRadius: 12,
     width: '80%',
+    backgroundColor: '#304A63',
+    borderRadius: 10,
+    padding: 25,
     alignItems: 'center',
   },
+
   modalTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: 'bold',
-    color: '#ffe81f',
+    color: '#FFE81F',
+    marginBottom: 10,
+  },
+
+  modalText: {
+    color: '#FFFFFF',
+    fontSize: 16,
     marginBottom: 15,
   },
-  modalText: {
-    fontSize: 18,
-    color: '#ffffff',
-    marginBottom: 20,
-    textAlign: 'center',
-  },
+
   closeButton: {
-    backgroundColor: '#ffe81f',
-    paddingVertical: 12,
-    paddingHorizontal: 30,
-    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    padding: 10,
+    paddingHorizontal: 25,
+    borderRadius: 6,
   },
+
   closeButtonText: {
     color: '#000000',
-    fontSize: 16,
     fontWeight: 'bold',
+  },
+
+  loader: {
+    marginTop: 30,
+  },
+
+  error: {
+    color: '#FF5555',
+    textAlign: 'center',
+    marginTop: 20,
+  },
+
+  list: {
+    paddingBottom: 10,
   },
 });
