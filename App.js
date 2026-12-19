@@ -29,7 +29,6 @@ const Drawer = createDrawerNavigator();
 
 const API_URL = 'https://swapi.py4e.com/api/';
 
-// Image is mounted only when the screen is focused.
 function LazyImage() {
   const isFocused = useIsFocused();
 
@@ -39,7 +38,7 @@ function LazyImage() {
 
   return (
     <Image
-      source={require('./assets/star-wars.jpg')}
+     source={{ uri: 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a030000/a031100/a031143/heic2007a_5760x3240_print.jpg' }}
       style={styles.headerImage}
       resizeMode="cover"
       accessibilityLabel="Star Wars"
@@ -51,14 +50,12 @@ function Screen({ route }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
   const [searchText, setSearchText] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [submittedText, setSubmittedText] = useState('');
 
   const type = route.name;
 
-  // Display search text in modal.
   const handleSearch = () => {
     setSubmittedText(searchText);
     setModalVisible(true);
@@ -113,15 +110,12 @@ function Screen({ route }) {
       return (
         <View style={styles.card}>
           <Text style={styles.title}>{item.name}</Text>
-
           <Text style={styles.info}>
             Climate: {item.climate}
           </Text>
-
           <Text style={styles.info}>
             Terrain: {item.terrain}
           </Text>
-
           <Text style={styles.info}>
             Population: {item.population}
           </Text>
@@ -133,15 +127,12 @@ function Screen({ route }) {
       return (
         <View style={styles.card}>
           <Text style={styles.title}>{item.title}</Text>
-
           <Text style={styles.info}>
             Episode: {item.episode_id}
           </Text>
-
           <Text style={styles.info}>
             Director: {item.director}
           </Text>
-
           <Text style={styles.info}>
             Release Date: {item.release_date}
           </Text>
@@ -152,15 +143,12 @@ function Screen({ route }) {
     return (
       <View style={styles.card}>
         <Text style={styles.title}>{item.name}</Text>
-
         <Text style={styles.info}>
           Model: {item.model}
         </Text>
-
         <Text style={styles.info}>
           Manufacturer: {item.manufacturer}
         </Text>
-
         <Text style={styles.info}>
           Passengers: {item.passengers}
         </Text>
@@ -170,13 +158,10 @@ function Screen({ route }) {
 
   return (
     <View style={styles.screen}>
-
-      {/* Lazy-loaded Star Wars header image */}
       <LazyImage />
 
       <Text style={styles.heading}>{type}</Text>
 
-      {/* Search input */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
@@ -198,7 +183,6 @@ function Screen({ route }) {
         </TouchableOpacity>
       </View>
 
-      {/* Search modal */}
       <Modal
         visible={modalVisible}
         transparent={true}
@@ -227,7 +211,6 @@ function Screen({ route }) {
         </View>
       </Modal>
 
-      {/* Display API results */}
       {loading ? (
         <ActivityIndicator
           size="large"
@@ -250,7 +233,6 @@ function Screen({ route }) {
   );
 }
 
-// Bottom tab navigation.
 function TabNavigation() {
   return (
     <Tab.Navigator
@@ -272,7 +254,6 @@ function TabNavigation() {
   );
 }
 
-// Drawer navigation.
 function DrawerNavigation() {
   return (
     <Drawer.Navigator
@@ -310,14 +291,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#101827',
     padding: 10,
   },
-
   headerImage: {
     width: '100%',
     height: 150,
     borderRadius: 8,
     marginBottom: 12,
   },
-
   heading: {
     fontSize: 24,
     fontWeight: 'bold',
@@ -325,31 +304,26 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 10,
   },
-
   card: {
     backgroundColor: '#304A63',
     padding: 15,
     borderRadius: 8,
     marginBottom: 10,
   },
-
   title: {
     color: '#FFE81F',
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 5,
   },
-
   info: {
     color: '#FFFFFF',
     fontSize: 14,
   },
-
   searchContainer: {
     flexDirection: 'row',
     marginBottom: 12,
   },
-
   searchInput: {
     flex: 1,
     backgroundColor: '#FFFFFF',
@@ -358,26 +332,22 @@ const styles = StyleSheet.create({
     marginRight: 8,
     color: '#000000',
   },
-
   searchButton: {
     backgroundColor: '#FFE81F',
     paddingHorizontal: 15,
     justifyContent: 'center',
     borderRadius: 6,
   },
-
   searchButtonText: {
     color: '#000000',
     fontWeight: 'bold',
   },
-
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-
   modalContent: {
     width: '80%',
     backgroundColor: '#304A63',
@@ -385,42 +355,35 @@ const styles = StyleSheet.create({
     padding: 25,
     alignItems: 'center',
   },
-
   modalTitle: {
     fontSize: 20,
     fontWeight: 'bold',
     color: '#FFE81F',
     marginBottom: 10,
   },
-
   modalText: {
     color: '#FFFFFF',
     fontSize: 16,
     marginBottom: 15,
   },
-
   closeButton: {
     backgroundColor: '#FFFFFF',
     padding: 10,
     paddingHorizontal: 25,
     borderRadius: 6,
   },
-
   closeButtonText: {
     color: '#000000',
     fontWeight: 'bold',
   },
-
   loader: {
     marginTop: 30,
   },
-
   error: {
     color: '#FF5555',
     textAlign: 'center',
     marginTop: 20,
   },
-
   list: {
     paddingBottom: 10,
   },
