@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useState, useEffect } from 'react';
+import { useNetInfo } from '@react-native-community/netinfo';
 
 import {
   Platform,
@@ -29,6 +30,7 @@ const Drawer = createDrawerNavigator();
 
 const API_URL = 'https://swapi.py4e.com/api/';
 
+// Lazy-load the header image.
 function LazyImage() {
   const isFocused = useIsFocused();
 
@@ -38,7 +40,9 @@ function LazyImage() {
 
   return (
     <Image
-     source={{ uri: 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a030000/a031100/a031143/heic2007a_5760x3240_print.jpg' }}
+      source={{
+        uri: 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a030000/a031100/a031143/heic2007a_5760x3240_print.jpg',
+      }}
       style={styles.headerImage}
       resizeMode="cover"
       accessibilityLabel="Star Wars"
@@ -54,6 +58,14 @@ function Screen({ route }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [submittedText, setSubmittedText] = useState('');
 
+  // Detect network availability.
+  const { isConnected, isInternetReachable } = useNetInfo();
+
+ const isOffline =
+  Platform.OS === 'web'
+    ? navigator.onLine === false
+    : isConnected === false ||
+      isInternetReachable === false;
   const type = route.name;
 
   const handleSearch = () => {
@@ -62,6 +74,12 @@ function Screen({ route }) {
   };
 
   useEffect(() => {
+    // Avoid fetching data when the network is unavailable.
+    if (isOffline) {
+      setLoading(false);
+      return;
+    }
+
     let active = true;
 
     async function loadData() {
@@ -89,7 +107,9 @@ function Screen({ route }) {
         }
       } catch (err) {
         if (active) {
-          setError('Unable to load data. Please try again.');
+          setError(
+            'Unable to load data. Please check your internet connection and try again.'
+          );
         }
       } finally {
         if (active) {
@@ -103,7 +123,9 @@ function Screen({ route }) {
     return () => {
       active = false;
     };
-  }, [type]);
+
+    // Reload data when the internet connection returns.
+  }, [type, isOffline]);
 
   function renderItem({ item }) {
     if (type === 'Planets') {
@@ -211,7 +233,19 @@ function Screen({ route }) {
         </View>
       </Modal>
 
-      {loading ? (
+      {/* Display a meaningful message when offline. */}
+      {isOffline ? (
+        <View style={styles.offlineContainer}>
+          <Text style={styles.offlineTitle}>
+            No Internet Connection
+          </Text>
+
+          <Text style={styles.offlineMessage}>
+            Please check your network connection.
+            Data will reload automatically when you reconnect.
+          </Text>
+        </View>
+      ) : loading ? (
         <ActivityIndicator
           size="large"
           color="#FFE81F"
@@ -386,5 +420,25 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingBottom: 10,
+  },
+  offlineContainer: {
+    backgroundColor: '#304A63',
+    padding: 20,
+    borderRadius: 8,
+    marginTop: 15,
+    borderWidth: 1,
+    borderColor: '#FF5555',
+  },
+  offlineTitle: {
+    color: '#FF5555',
+    fontSize: 20,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  offlineMessage: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    textAlign: 'center',
   },
 });
