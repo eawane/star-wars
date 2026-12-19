@@ -1,5 +1,5 @@
 import 'react-native-gesture-handler';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNetInfo } from '@react-native-community/netinfo';
 
 import {
@@ -12,6 +12,7 @@ import {
   TextInput,
   TouchableOpacity,
   Image,
+  ScrollView,
 } from 'react-native';
 
 import {
@@ -21,11 +22,14 @@ import {
 
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator } from '@react-navigation/drawer';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Swipeable } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator();
 const Drawer = createDrawerNavigator();
+const Stack = createNativeStackNavigator();
 
 const API_URL = 'https://swapi.py4e.com/api/';
 
@@ -49,7 +53,113 @@ function LazyImage() {
   );
 }
 
-function Screen({ route }) {
+// Swipe left on a planet to open its details.
+function PlanetCard({ item, navigation }) {
+  const swipeableRef = useRef(null);
+
+  const openDetails = () => {
+    swipeableRef.current?.reset();
+
+    navigation.navigate('PlanetDetails', {
+      planet: item,
+    });
+  };
+
+  return (
+    <Swipeable
+      ref={swipeableRef}
+      friction={2}
+      rightThreshold={40}
+      overshootRight={false}
+      containerStyle={styles.swipeContainer}
+      renderRightActions={() => (
+        <View style={styles.swipeAction}>
+          <Text style={styles.swipeActionText}>
+            Details
+          </Text>
+        </View>
+      )}
+      onSwipeableOpen={openDetails}
+    >
+      <View style={[styles.card, styles.swipeCard]}>
+        <Text style={styles.title}>{item.name}</Text>
+
+        <Text style={styles.info}>
+          Climate: {item.climate}
+        </Text>
+
+        <Text style={styles.info}>
+          Terrain: {item.terrain}
+        </Text>
+
+        <Text style={styles.info}>
+          Population: {item.population}
+        </Text>
+
+        <TouchableOpacity
+          onPress={openDetails}
+          style={styles.detailsLink}
+          accessibilityRole="button"
+        >
+          <Text style={styles.detailsLinkText}>
+            Swipe left or tap for details
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </Swipeable>
+  );
+}
+
+// Display the selected planet's API information.
+function PlanetDetails({ route }) {
+  const { planet } = route.params;
+
+  const details = [
+    ['Climate', planet.climate],
+    ['Terrain', planet.terrain],
+    ['Population', planet.population],
+    ['Diameter', planet.diameter + ' km'],
+    ['Gravity', planet.gravity],
+    ['Rotation Period', planet.rotation_period + ' hours'],
+    ['Orbital Period', planet.orbital_period + ' days'],
+    ['Surface Water', planet.surface_water === 'unknown'
+      ? 'Unknown'
+      : planet.surface_water + '%'],
+    ['Known Residents', planet.residents?.length || 0],
+    ['Film Appearances', planet.films?.length || 0],
+  ];
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.detailContent}
+    >
+      <LazyImage />
+
+      <Text style={styles.heading}>{planet.name}</Text>
+
+      <Text style={styles.detailSubtitle}>
+        Planet Information
+      </Text>
+
+      <View style={styles.detailCard}>
+        {details.map(([label, value]) => (
+          <View key={label} style={styles.detailRow}>
+            <Text style={styles.detailLabel}>
+              {label}
+            </Text>
+
+            <Text style={styles.detailValue}>
+              {String(value)}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function Screen({ route, navigation }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -67,7 +177,6 @@ function Screen({ route }) {
   const type = route.name;
 
   useEffect(() => {
-    // Avoid fetching data when offline.
     if (isOffline) {
       setLoading(false);
       return;
@@ -101,7 +210,7 @@ function Screen({ route }) {
       } catch (err) {
         if (active) {
           setError(
-            'Unable to load data. Please check your internet connection and try again.'
+            'Unable to load data. Please check your internet connection.'
           );
         }
       } finally {
@@ -117,11 +226,10 @@ function Screen({ route }) {
       active = false;
     };
 
-    // Reload data when the connection returns.
+    // Reload data after reconnecting.
   }, [type, isOffline]);
 
-  // Filter the displayed list as the user types.
-  // Search is case-insensitive.
+  // Filter the list as the user types.
   const filteredItems = items.filter((item) => {
     const name = item.name || item.title || '';
 
@@ -133,21 +241,10 @@ function Screen({ route }) {
   function renderItem({ item }) {
     if (type === 'Planets') {
       return (
-        <View style={styles.card}>
-          <Text style={styles.title}>{item.name}</Text>
-
-          <Text style={styles.info}>
-            Climate: {item.climate}
-          </Text>
-
-          <Text style={styles.info}>
-            Terrain: {item.terrain}
-          </Text>
-
-          <Text style={styles.info}>
-            Population: {item.population}
-          </Text>
-        </View>
+        <PlanetCard
+          item={item}
+          navigation={navigation}
+        />
       );
     }
 
@@ -211,7 +308,6 @@ function Screen({ route }) {
         <TouchableOpacity
           style={styles.searchButton}
           onPress={() => setSearchText('')}
-          accessibilityLabel="Clear search"
         >
           <Text style={styles.searchButtonText}>
             Clear
@@ -249,9 +345,7 @@ function Screen({ route }) {
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             <Text style={styles.emptyMessage}>
-              {searchText.trim()
-                ? 'No results found. Try another search.'
-                : 'No items available.'}
+              No results found.
             </Text>
           }
         />
@@ -296,16 +390,38 @@ function DrawerNavigation() {
   );
 }
 
+function HomeNavigation() {
+  return Platform.OS === 'android' ? (
+    <DrawerNavigation />
+  ) : (
+    <TabNavigation />
+  );
+}
+
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <NavigationContainer>
-          {Platform.OS === 'android' ? (
-            <DrawerNavigation />
-          ) : (
-            <TabNavigation />
-          )}
+          <Stack.Navigator>
+            <Stack.Screen
+              name="Home"
+              component={HomeNavigation}
+              options={{ headerShown: false }}
+            />
+
+            <Stack.Screen
+              name="PlanetDetails"
+              component={PlanetDetails}
+              options={{
+                title: 'Planet Details',
+                headerStyle: {
+                  backgroundColor: '#101827',
+                },
+                headerTintColor: '#FFE81F',
+              }}
+            />
+          </Stack.Navigator>
         </NavigationContainer>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -405,5 +521,67 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
     marginTop: 25,
+  },
+  swipeContainer: {
+    marginBottom: 10,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  swipeCard: {
+    marginBottom: 0,
+  },
+  swipeAction: {
+    backgroundColor: '#FFE81F',
+    width: 100,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  swipeActionText: {
+    color: '#101827',
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+  detailsLink: {
+    marginTop: 12,
+    alignSelf: 'flex-start',
+  },
+  detailsLinkText: {
+    color: '#FFE81F',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  detailContent: {
+    paddingBottom: 25,
+  },
+  detailSubtitle: {
+    color: '#FFFFFF',
+    textAlign: 'center',
+    fontSize: 16,
+    marginBottom: 15,
+  },
+  detailCard: {
+    backgroundColor: '#304A63',
+    borderRadius: 10,
+    padding: 15,
+  },
+  detailRow: {
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#46627C',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  detailLabel: {
+    color: '#FFE81F',
+    fontWeight: 'bold',
+    fontSize: 14,
+    flex: 1,
+  },
+  detailValue: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    flex: 1,
+    textAlign: 'right',
   },
 });
