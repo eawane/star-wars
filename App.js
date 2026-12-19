@@ -11,7 +11,6 @@ import {
   ActivityIndicator,
   TextInput,
   TouchableOpacity,
-  Modal,
   Image,
 } from 'react-native';
 
@@ -55,26 +54,20 @@ function Screen({ route }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchText, setSearchText] = useState('');
-  const [modalVisible, setModalVisible] = useState(false);
-  const [submittedText, setSubmittedText] = useState('');
 
   // Detect network availability.
   const { isConnected, isInternetReachable } = useNetInfo();
 
- const isOffline =
-  Platform.OS === 'web'
-    ? navigator.onLine === false
-    : isConnected === false ||
-      isInternetReachable === false;
+  const isOffline =
+    Platform.OS === 'web'
+      ? navigator.onLine === false
+      : isConnected === false ||
+        isInternetReachable === false;
+
   const type = route.name;
 
-  const handleSearch = () => {
-    setSubmittedText(searchText);
-    setModalVisible(true);
-  };
-
   useEffect(() => {
-    // Avoid fetching data when the network is unavailable.
+    // Avoid fetching data when offline.
     if (isOffline) {
       setLoading(false);
       return;
@@ -124,20 +117,33 @@ function Screen({ route }) {
       active = false;
     };
 
-    // Reload data when the internet connection returns.
+    // Reload data when the connection returns.
   }, [type, isOffline]);
+
+  // Filter the displayed list as the user types.
+  // Search is case-insensitive.
+  const filteredItems = items.filter((item) => {
+    const name = item.name || item.title || '';
+
+    return name
+      .toLowerCase()
+      .includes(searchText.trim().toLowerCase());
+  });
 
   function renderItem({ item }) {
     if (type === 'Planets') {
       return (
         <View style={styles.card}>
           <Text style={styles.title}>{item.name}</Text>
+
           <Text style={styles.info}>
             Climate: {item.climate}
           </Text>
+
           <Text style={styles.info}>
             Terrain: {item.terrain}
           </Text>
+
           <Text style={styles.info}>
             Population: {item.population}
           </Text>
@@ -149,12 +155,15 @@ function Screen({ route }) {
       return (
         <View style={styles.card}>
           <Text style={styles.title}>{item.title}</Text>
+
           <Text style={styles.info}>
             Episode: {item.episode_id}
           </Text>
+
           <Text style={styles.info}>
             Director: {item.director}
           </Text>
+
           <Text style={styles.info}>
             Release Date: {item.release_date}
           </Text>
@@ -165,12 +174,15 @@ function Screen({ route }) {
     return (
       <View style={styles.card}>
         <Text style={styles.title}>{item.name}</Text>
+
         <Text style={styles.info}>
           Model: {item.model}
         </Text>
+
         <Text style={styles.info}>
           Manufacturer: {item.manufacturer}
         </Text>
+
         <Text style={styles.info}>
           Passengers: {item.passengers}
         </Text>
@@ -187,53 +199,26 @@ function Screen({ route }) {
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Enter search term"
+          placeholder={`Search ${type.toLowerCase()}...`}
           placeholderTextColor="#777777"
           value={searchText}
           onChangeText={setSearchText}
-          onSubmitEditing={handleSearch}
           returnKeyType="search"
+          autoCorrect={false}
+          accessibilityLabel={`Search ${type}`}
         />
 
         <TouchableOpacity
           style={styles.searchButton}
-          onPress={handleSearch}
+          onPress={() => setSearchText('')}
+          accessibilityLabel="Clear search"
         >
           <Text style={styles.searchButtonText}>
-            Search
+            Clear
           </Text>
         </TouchableOpacity>
       </View>
 
-      <Modal
-        visible={modalVisible}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>
-              Search Term
-            </Text>
-
-            <Text style={styles.modalText}>
-              You entered: {submittedText}
-            </Text>
-
-            <TouchableOpacity
-              style={styles.closeButton}
-              onPress={() => setModalVisible(false)}
-            >
-              <Text style={styles.closeButtonText}>
-                Close
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Display a meaningful message when offline. */}
       {isOffline ? (
         <View style={styles.offlineContainer}>
           <Text style={styles.offlineTitle}>
@@ -255,12 +240,20 @@ function Screen({ route }) {
         <Text style={styles.error}>{error}</Text>
       ) : (
         <FlatList
-          data={items}
+          data={filteredItems}
           renderItem={renderItem}
           keyExtractor={(item, index) =>
             item.url || index.toString()
           }
           contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            <Text style={styles.emptyMessage}>
+              {searchText.trim()
+                ? 'No results found. Try another search.'
+                : 'No items available.'}
+            </Text>
+          }
         />
       )}
     </View>
@@ -376,40 +369,6 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontWeight: 'bold',
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    width: '80%',
-    backgroundColor: '#304A63',
-    borderRadius: 10,
-    padding: 25,
-    alignItems: 'center',
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#FFE81F',
-    marginBottom: 10,
-  },
-  modalText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    marginBottom: 15,
-  },
-  closeButton: {
-    backgroundColor: '#FFFFFF',
-    padding: 10,
-    paddingHorizontal: 25,
-    borderRadius: 6,
-  },
-  closeButtonText: {
-    color: '#000000',
-    fontWeight: 'bold',
-  },
   loader: {
     marginTop: 30,
   },
@@ -440,5 +399,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     textAlign: 'center',
+  },
+  emptyMessage: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    textAlign: 'center',
+    marginTop: 25,
   },
 });
